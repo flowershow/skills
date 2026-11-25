@@ -253,7 +253,7 @@ This applies to:
 - **Comments (Giscus)** — requires installing the Giscus GitHub App and creating a Discussions-enabled repo. Walk the user through: enabling Discussions on the repo, installing the app at https://github.com/apps/giscus, granting it access, then filling in the config.
 - **Custom domain** — requires adding DNS records at their domain registrar. Spell out exactly which record type (CNAME or A), the name/host value, and the target value to enter, and warn that DNS can take up to 48 hours to propagate.
 - **Password protection** — done entirely in the dashboard. Walk the user to the right settings page and tell them exactly which field to fill in.
-- **GitHub repository connection** — walk the user through the dashboard flow step by step.
+- **GitHub repository connection** — walk the user through the dashboard flow step by step. Private repositories work: Flowershow reads the repo through its GitHub App, and only the published folder becomes public. To publish part of a repo (e.g. a public `site/` folder inside a private notes repo), set the **root directory** in the connection (e.g. `/site/docs`); `config.json` and `custom.css` then go in that folder. Never tell the user a repo must be public to connect it.
 - **Plans and billing** — only when the user asks: say which plan a feature needs and link to https://flowershow.app/pricing; plan changes happen in the dashboard. Don't suggest upgrading unprompted.
 
 When in doubt, over-explain rather than under-explain. A user who already knows the steps can skip ahead; a user who doesn't will be stuck without guidance.
@@ -263,7 +263,7 @@ When in doubt, over-explain rather than under-explain. A user who already knows 
 These require the dashboard at https://cloud.flowershow.app (`fl list` prints a direct dashboard link for each site) — not available in config files or the CLI:
 - Setting or changing a site password ⭐ premium
 - Billing and plan management
-- Connecting a GitHub repository
+- Connecting a GitHub repository (public or private; optionally a subfolder via the root directory). `fl` and the connector (MCP) can't do this: a site made with `fl` stays a CLI site.
 - Custom domain DNS verification ⭐ premium
 
 ## Reading docs
