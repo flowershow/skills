@@ -165,6 +165,8 @@ HTML is a first-class target. When you or the user have an HTML page (a report, 
 - HTML and Markdown can be mixed in one folder: `.md` pages get the site layout, `.html` pages are served raw.
 - If you change a CSS, JS or image file and republish, the old version can stay cached for several minutes. If a change must show immediately, rename the file (e.g. `style.v2.css`) and update the reference.
 
+**Frontmatter is YAML: quote risky values.** Quote any value that contains `: ` or ` #`, or starts with `[`, `{`, `*`, `&`, `!`, `|`, `>`, `%`, `@`, a quote or a backtick (e.g. `description: "Our position on AI: halt it"`). Invalid frontmatter fails silently: the page loses its title (it falls back to the file name), description and image. After editing frontmatter, check it parses, e.g. `ruby -ryaml -e 'YAML.safe_load(File.read("page.md").split(/^---$/)[1])'`.
+
 If the user wants an HTML section *inside* a normal site page (keeping the navbar and theme), write it in a `.md` file instead. Rules: no blank lines inside an HTML block, don't indent HTML by 4+ spaces (it becomes a code block), `<style>` blocks work, `<script>` tags in Markdown pages do **not** run (use a standalone `.html` file for anything interactive). Add `layout: plain` in frontmatter to drop the default typography styles. See https://flowershow.app/docs/agents/html.md for details.
 
 ## Publishing other documents (docx, pdf, pptx, …)
