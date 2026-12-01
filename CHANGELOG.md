@@ -1,5 +1,11 @@
 # flowershow-skills
 
+## 1.7.7
+
+### Patch Changes
+
+- [#32](https://github.com/flowershow/skills/pull/32) [`e21d25c`](https://github.com/flowershow/skills/commit/e21d25c708f157068375cc7c67ecfaeb6c1402c5) Thanks [@rufuspollock](https://github.com/rufuspollock)! - Flowershow skill: warn that frontmatter is YAML, say which values to quote, and how to check it parses (invalid frontmatter silently drops the page title).
+
 ## 1.7.6
 
 ### Patch Changes
