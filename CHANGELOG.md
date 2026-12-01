@@ -1,5 +1,11 @@
 # flowershow-skills
 
+## 1.7.6
+
+### Patch Changes
+
+- [#30](https://github.com/flowershow/skills/pull/30) [`4f53f84`](https://github.com/flowershow/skills/commit/4f53f84841d67ade4b9129a8f0c85556a5afd122) Thanks [@olayway](https://github.com/olayway)! - New package version for resubmitting the plugin to OpenAI's directory after the 1.7.5 review asked for working reviewer credentials. No changes to the plugin or skill.
+
 ## 1.7.5
 
 ### Patch Changes
