@@ -1,5 +1,13 @@
 # flowershow-skills
 
+## 1.7.7
+
+### Patch Changes
+
+- [#32](https://github.com/flowershow/skills/pull/32) [`e21d25c`](https://github.com/flowershow/skills/commit/e21d25c708f157068375cc7c67ecfaeb6c1402c5) Thanks [@rufuspollock](https://github.com/rufuspollock)! - Flowershow skill: warn that frontmatter is YAML, say which values to quote, and how to check it parses (invalid frontmatter silently drops the page title).
+
+- [#28](https://github.com/flowershow/skills/pull/28) [`0522e42`](https://github.com/flowershow/skills/commit/0522e42185ff04364da90925a7f0fcf39a976540) Thanks [@rufuspollock](https://github.com/rufuspollock)! - Say plainly that a GitHub-connected site can use a private repository, and that a subfolder of a repo can be published by setting the root directory. Agents were telling users the repo had to be public or falling back to the CLI. Also note that `fl` and the connector can't connect a repository; it is dashboard only.
+
 ## 1.7.6
 
 ### Patch Changes
