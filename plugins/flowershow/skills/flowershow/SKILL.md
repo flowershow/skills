@@ -14,7 +14,7 @@ Flowershow turns a folder of files into a website. Markdown (`.md`, `.mdx`) is r
 
 For "set up Flowershow here", "publish this folder" or "I want a docs site" with no Flowershow site yet, use the CLI and don't ask how they publish. This section is enough to get live; the rest of the skill is reference.
 
-1. **Look.** `ls -A; fl --version; fl whoami`. A `.flowershow` file means the folder is already linked to a site: just publish again.
+1. **Look.** `ls -A; fl --version; fl whoami`. A `.flowershow` file means the folder is already linked to a site, so you are updating that site: follow [the file list rules](#every-publish-show-the-file-list), and keep `--anon` if it was published that way and not claimed since.
 2. **Install `fl` if it's missing** (macOS / Linux, no sudo):
    ```bash
    curl -fsSL https://flowershow.app/install.sh | FL_INSTALL_DIR="$HOME/.local/bin" sh
@@ -139,7 +139,7 @@ fl --name my-site --yes ./my-notes     # set a custom site name on first publish
 - After the first publish the name is saved in `.flowershow` inside the folder (folders only). Re-running on the same path syncs only new, modified and deleted files.
 - The site URL is printed at the end, in the form `https://<site-name>-<username>.flowershow.me`. Pages can take a few seconds to appear after the CLI reports success; if the first request 404s, wait and retry before debugging.
 - fl 2.4.0+ exits non-zero on failure, so you can rely on the exit code. Older versions can exit 0 on errors; there, check the output for `✗ Error`.
-- Multiple paths (`fl a.md b.md`) are flattened to their file names, so `css/style.css` is published as `/style.css`. To keep a directory structure (anything with relative links to subfolders), publish the folder.
+- Multiple paths (`fl index.html css/style.css`) keep their folders in fl 2.12.0+. Older versions flatten them to file names, so publish the folder instead.
 
 ### Site management
 

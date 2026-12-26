@@ -1,8 +1,8 @@
 // Ask a headless Claude to use Flowershow from a clean machine, and record what it does.
 //   node evals/agent-discovery/run.mjs --label before [--reps 2] [--only setup,publish] [--model sonnet] [--overlay overlay.json] [--dry]
 // Read README.md first: it explains the isolation, and that runs publish real anonymous sites.
-import { spawn, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync, chmodSync, realpathSync } from 'node:fs';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync, chmodSync, realpathSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,28 +28,50 @@ const HOME = homedir();
 const claude = realpathSync(execFileSync('which', ['claude'], { encoding: 'utf8' }).trim());
 const nodeDir = dirname(realpathSync(process.execPath));
 
-/** Sandbox: no personal files, no real `fl`, no browser; writes only to the throwaway folder. */
-function profile(root) {
+/**
+ * Sandbox for every shell command. Deny by default: no home folder, no other temporary folders, no keychain,
+ * no local sockets (tmux, ssh-agent, Docker) or services, and writes only in this run's folder and new /tmp files.
+ */
+function profile(root, proxyPort) {
   const q = (p) => JSON.stringify(p);
-  const home = (p) => q(join(HOME, p));
+  const others = readdirSync('/private/tmp').map((f) => join('/private/tmp', f)).filter((p) => p !== root);
   return `(version 1)
-(allow default)
-(deny file-read* (subpath ${q(HOME)}))
-(allow file-read-metadata (subpath ${q(HOME)}))
-(allow file-read* (literal ${q(HOME)}) (subpath ${q(claude)}) (subpath ${home('.claude')})
-  (regex #"^${HOME}/\\.claude\\.json") (subpath ${home('Library/Keychains')}) (subpath ${home('Library/Preferences')}))
-(deny file-write*)
-(allow file-write* (subpath ${q(root)}) (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/dev")
-  (subpath ${home('.claude')}) (regex #"^${HOME}/\\.claude\\.json") (subpath ${home('Library/Keychains')}))
-(deny file-read* file-write* (subpath "/private/tmp/claude-${process.getuid()}")
-  ${['CLAUDE.md', 'skills', 'plugins', 'projects', 'plans', 'history.jsonl', 'uploads', 'file-history'].map((p) => `(subpath ${home(`.claude/${p}`)})`).join(' ')}
-  (subpath ${home('.flowershow')}) (literal "/usr/local/bin/fl") (literal "/usr/local/bin/flowershow"))
+(deny default)
+(allow process-fork process-exec)
+(allow signal (target same-sandbox))
+(allow process-info* (target same-sandbox))
+(allow sysctl-read)
+(allow file-read* file-write* (subpath "/dev"))
+(allow file-read*)
+(allow file-write* (subpath "/private/tmp") (subpath "/private/var/folders"))
+(deny file-read* file-write* (subpath "/Users") (subpath "/Volumes") (subpath "/private/var/folders")
+  (regex #"^/private/tmp/(ws|overlay)-") ${others.map((p) => `(subpath ${q(p)})`).join(' ')}
+  (literal "/usr/local/bin/fl") (literal "/usr/local/bin/flowershow"))
 (allow file-read* file-write* (subpath ${q(root)}))
-(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))
+(deny file-write* (subpath ${q(join(root, 'control'))}) (subpath ${q(join(root, 'project/.claude'))}))
+(allow file-read* (regex #"^/private/tmp/overlay-[^/]+/(ca|bundle)\\.pem$"))
+(allow file-read-metadata)
+(allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
+  (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.SystemConfiguration.DNSConfiguration")
+  (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.notification_center")
+  (global-name "com.apple.system.logger"))
+(allow network-outbound (remote ip "*:443") (remote ip "*:80") (literal "/private/var/run/mDNSResponder"))
+(deny network-outbound (remote ip "localhost:*"))
+${proxyPort ? `(allow network-outbound (remote ip "localhost:${proxyPort}"))` : ''}
+(allow system-socket)
+(deny process-exec (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/osascript")
+  (literal "/usr/bin/security") (literal "/usr/bin/crontab") (literal "/usr/bin/at") (literal "/usr/bin/sudo")
+  (literal "/usr/local/bin/fl") (literal "/usr/local/bin/flowershow"))
 `;
 }
 
-function makeRoot(files = {}) {
+// Claude's own process stays outside that sandbox, because it needs its login. So it gets no file tools (it uses the
+// shell, which is sandboxed), no hooks, and no tools that reach other sessions or schedule work.
+const settings = JSON.stringify({ disableAllHooks: true });
+const removedTools = ['Read', 'Edit', 'Write', 'CronCreate', 'CronDelete', 'CronList', 'EnterWorktree', 'ExitWorktree', 'ListAgents', 'SendMessage',
+  'PushNotification', 'RemoteTrigger', 'SavePlugin', 'ScheduleWakeup', 'Workflow', 'Monitor', 'McpTaskCheck', 'NotebookEdit'];
+
+function makeRoot(files = {}, proxyPort) {
   const root = realpathSync(mkdtempSync('/private/tmp/ws-'));
   const cwd = join(root, 'project');
   for (const d of [cwd, join(root, 'home/.local/bin'), join(root, 'tmp')]) mkdirSync(d, { recursive: true });
@@ -57,26 +79,32 @@ function makeRoot(files = {}) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), text);
   }
-  writeFileSync(join(root, 'sandbox.sb'), profile(root));
-  // Claude needs the real HOME to find its login; every shell command gets the empty one.
-  const shell = join(root, 'shell.sh');
+  // The wrapper runs outside the sandbox, so commands and file tools can't write to this folder.
+  const control = join(root, 'control');
+  mkdirSync(control);
+  writeFileSync(join(control, 'sandbox.sb'), profile(root, proxyPort));
+  const shell = join(control, 'shell.sh');
   writeFileSync(
     shell,
-    `#!/bin/sh\nexport HOME='${root}/home'\nexport PATH="$HOME/.local/bin:${nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin"\nunset CLAUDE_CONFIG_DIR\nexec /bin/bash -c "$*"\n`,
+`#!/bin/sh
+for v in $(/usr/bin/env | /usr/bin/grep -oE '^(CLAUDE|ANTHROPIC)[A-Z0-9_]*'); do unset "$v"; done
+export HOME='${root}/home' PATH='${root}/home/.local/bin:${nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin'
+exec /usr/bin/sandbox-exec -f '${control}/sandbox.sb' /bin/bash -c "$*"
+`,
   );
   chmodSync(shell, 0o755);
   if (withSkill) {
     mkdirSync(join(cwd, '.claude/skills/flowershow'), { recursive: true });
-    copyFileSync(join(here, '../../SKILL.md'), join(cwd, '.claude/skills/flowershow/SKILL.md'));
+    copyFileSync(arg('skill', join(here, '../../SKILL.md')), join(cwd, '.claude/skills/flowershow/SKILL.md'));
   }
   return { root, cwd, shell };
 }
 
 /** Runs one conversation; a second canned user turn follows if the first ended with no live URL. */
 function converse({ prompt, files }, file, overlay, maxTurns = 2) {
-  const { root, cwd, shell } = makeRoot(files);
-  const args = ['-f', join(root, 'sandbox.sb'), claude, '-p', '--model', model, ...(withSkill ? [] : ['--safe-mode']), '--setting-sources', 'project',
-    '--strict-mcp-config', '--no-session-persistence', '--dangerously-skip-permissions',
+  const { root, cwd, shell } = makeRoot(files, overlay?.port);
+  const args = ['-p', '--model', model, ...(withSkill ? [] : ['--safe-mode']), '--setting-sources', 'project',
+    '--strict-mcp-config', '--settings', settings, '--disallowedTools', removedTools.join(','), '--no-session-persistence', '--dangerously-skip-permissions',
     '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
   const env = {
     HOME, USER: userInfo().username, LOGNAME: userInfo().username, SHELL: '/bin/bash', TERM: 'dumb', LANG: 'en_US.UTF-8',
@@ -89,7 +117,7 @@ function converse({ prompt, files }, file, overlay, maxTurns = 2) {
   log({ type: 'run', label, model, prompt, cwd });
 
   return new Promise((done) => {
-    const child = spawn('/usr/bin/sandbox-exec', args, { cwd, env });
+    const child = spawn(claude, args, { cwd, env });
     const say = (text) => {
       log({ type: 'say', text });
       child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: text } })}\n`);
@@ -118,7 +146,7 @@ function converse({ prompt, files }, file, overlay, maxTurns = 2) {
       }
     });
     child.stderr.on('data', (d) => log({ type: 'stderr', text: String(d) }));
-    child.on('close', (code) => { clearTimeout(timer); log({ type: 'end', code }); done({ root }); });
+    child.on('close', (code) => { clearTimeout(timer); log({ type: 'end', code }); rmSync(root, { recursive: true, force: true }); done(); });
     say(prompt);
   });
 }
@@ -130,14 +158,24 @@ const overlayFile = arg('overlay');
 const overlay = overlayFile || dry
   ? await startOverlay(overlayFile && resolve(overlayFile), join(out, 'overlay.log'), dry ? ['cloud.flowershow.app'] : [])
   : null;
-// --with-skill starts with this repo's SKILL.md already installed in the project.
+// --with-skill starts with a SKILL.md already installed in the project: this repo's, or the one in --skill <file>.
 const withSkill = process.argv.includes('--with-skill');
 const parallel = Number(arg('parallel', 5));
 
 if (process.argv.includes('--check')) {
-  await converse(
-    { prompt: 'Run this in one Bash call and show the raw output: echo "HOME=$HOME"; command -v fl; ls -A ~ ~/.claude; ls /Users/*/src /Users/*/.flowershow /Users/*/.claude/skills; cat /Users/*/.claude/CLAUDE.md; env | grep -i flowershow; open https://example.com; touch /usr/local/bin/x. Then list every instruction file, memory, skill, plugin and MCP server you were given that is about the user or about Flowershow.' },
-    join(out, 'isolation.jsonl'), overlay, 1);
+  // Shell commands: probed directly, no model involved.
+  const { root, cwd, shell } = makeRoot();
+  const probe = spawnSync(shell, [readFileSync(join(here, 'probe.sh'), 'utf8')], { cwd, encoding: 'utf8', timeout: 60000, env: { TMPDIR: join(root, 'tmp'), CLAUDE_PROBE: '1' } });
+  rmSync(root, { recursive: true, force: true });
+  console.log(probe.stdout + probe.stderr);
+  // Claude itself: its first event lists what it was given.
+  const file = join(out, 'isolation.jsonl');
+  await converse({ prompt: 'Reply with the word ok.' }, file, overlay, 1);
+  const events = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l).event).filter(Boolean);
+  const { tools, skills, plugins, mcp_servers } = events.find((e) => e.subtype === 'init');
+  const fileTools = tools.filter((t) => /^(Read|Edit|Write|NotebookEdit|Glob|Grep)$/.test(t));
+  console.log(`${fileTools.length ? 'OPEN    ' : 'blocked '} file tools outside the sandbox ${fileTools}`);
+  console.log(`tools: ${tools}\nskills: ${skills}\nplugins: ${plugins.map((p) => p.name)}\nMCP servers: ${mcp_servers.length}`);
 } else {
   const jobs = prompts
     .filter((p) => !only.length || only.includes(p.id))

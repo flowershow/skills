@@ -2,7 +2,7 @@
 // overlay.json is [{ "url": "https://flowershow.app/docs", "to": "../path/file.md" | "https://preview…/docs" }].
 // Only the hosts named there are intercepted (with a throwaway certificate); all other traffic is tunnelled untouched.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
@@ -72,7 +72,8 @@ export async function startOverlay(file, logFile, blocked = []) {
   const address = `http://127.0.0.1:${proxy.address().port}`;
   const bundle = join(dir, 'bundle.pem');
   return {
+    port: proxy.address().port,
     env: { HTTPS_PROXY: address, https_proxy: address, NODE_EXTRA_CA_CERTS: join(dir, 'ca.pem'), CURL_CA_BUNDLE: bundle, SSL_CERT_FILE: bundle },
-    close: () => { proxy.closeAllConnections(); proxy.close(); site.closeAllConnections(); site.close(); process.exit(); },
+    close: () => { proxy.closeAllConnections(); proxy.close(); site.closeAllConnections(); site.close(); rmSync(dir, { recursive: true, force: true }); process.exit(); },
   };
 }

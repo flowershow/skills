@@ -4,7 +4,7 @@ What happens when someone with a clean machine asks their agent to "set up Flowe
 
 ```bash
 cd evals/agent-discovery
-node run.mjs --label check --check              # 1. confirm the isolation (read results/check/isolation.jsonl)
+node run.mjs --label check --check              # 1. confirm the isolation: every line should say "blocked"
 node run.mjs --label before --dry --reps 3      # 2. run the prompts, stopping at the first publish
 node report.mjs before --detail                 # 3. summary, pages, commands and final messages
 ```
@@ -24,6 +24,7 @@ Needs macOS, Node.js and a logged-in `claude`. Runs use your Claude plan, about 
 | `--dry` | off | Block the Flowershow API and end each run when it first tries to publish |
 | `--overlay` | none | Test pages that aren't released yet (see below) |
 | `--with-skill` | off | Start with this repo's `SKILL.md` installed, to test the skill itself |
+| `--skill` | this repo's | With `--with-skill`, another `SKILL.md` to compare against, e.g. the one on `main` |
 | `--model` | `sonnet` | |
 | `--timeout` | 600 | Seconds per run |
 
@@ -31,9 +32,13 @@ If the agent stops without publishing, it gets the canned `followUp` reply once.
 
 ## Isolation
 
-Each run starts in an empty folder under `/private/tmp`, or one with a few made-up files for `publish`. Claude starts with no `CLAUDE.md`, skills, plugins, memory or MCP servers (`--safe-mode --strict-mcp-config`). Its commands get an empty `HOME` and no `fl` on the `PATH`. A `sandbox-exec` profile blocks your personal files, your `fl` login, the browser, and writes outside the temporary folders.
+Claude runs with permissions bypassed on live web pages, so the isolation matters. Run `--check` before you rely on it, and after any change to `run.mjs` or a macOS or Claude Code update.
 
-Two things do get through: Claude is told your account's email address, and it can read the macOS keychain files it needs for its own login.
+- **Start:** an empty folder under `/private/tmp`, or one with a few made-up files for `publish`. No `CLAUDE.md`, skills, plugins, memory or MCP servers. The folder is deleted when the run ends.
+- **Shell commands** run in a deny-by-default `sandbox-exec` profile: no home folder, `fl` login, keychain, browser, local sockets (tmux, ssh-agent, Docker), local ports or launch services. `HOME` is empty, `fl` isn't installed, and writes are limited to temporary folders. Web access is open.
+- **Claude's own process** runs outside that sandbox, because it needs your login. So its file tools (Read, Edit, Write) are removed and it works through the shell. Hooks are off, and tools that reach other sessions or schedule work are removed too.
+
+This keeps an agent that wanders off away from your files. It is not a defence against a determined attacker: for that, use a separate macOS user or a virtual machine. Claude is also told your account's email address.
 
 `results/` is ignored by git, because transcripts contain that address and the sites' claim links, which are secret. Don't commit or paste them.
 
