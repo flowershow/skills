@@ -1,6 +1,6 @@
 ---
 name: flowershow
-description: Publish files as a live website with Flowershow and get a shareable URL. Use when the user says "publish this", "put this online", "share this as a website", "make this a webpage", "host this", "give me a link to this" or "update my site", or wants to publish Markdown, HTML pages (reports, dashboards, one-pagers made in this session), notes, a digital garden, or documents (docx, pdf, pptx, converted to Markdown first) as a website, with or without an account. Also use to add a blog or listing page (blog index, project grid, archive, team page) or configure a site (config.json, custom CSS, custom domain, comments, search), however they publish - with the fl CLI, the Flowershow connector (MCP), a GitHub repository, or the Obsidian plugin.
+description: Publish files as a live website with Flowershow and get a shareable URL. Use when the user says "publish this", "put this online", "share this as a website", "make this a webpage", "host this", "give me a link to this", "set up Flowershow" or "update my site", or wants to start a docs site, or to publish Markdown, HTML pages (reports, dashboards, one-pagers made in this session), notes, a digital garden, or documents (docx, pdf, pptx, converted to Markdown first) as a website, with or without an account. Also use to add a blog or listing page (blog index, project grid, archive, team page) or configure a site (config.json, custom CSS, custom domain, comments, search), however they publish - with the fl CLI, the Flowershow connector (MCP), a GitHub repository, or the Obsidian plugin.
 metadata:
   author: flowershow
   version: "1.7.6"
@@ -10,9 +10,30 @@ metadata:
 
 Flowershow turns a folder of files into a website. Markdown (`.md`, `.mdx`) is rendered with the site's theme and navigation. HTML (`.html`) is a first-class publish target: it is served exactly as written, with the CSS, JavaScript, JSON and images it references. Both can live side by side in one folder.
 
+## Quick start: a new site from a folder
+
+For "set up Flowershow here", "publish this folder" or "I want a docs site" with no Flowershow site yet, use the CLI and don't ask how they publish. This section is enough to get live; the rest of the skill is reference.
+
+1. **Look.** `ls -A; fl --version; fl whoami`. A `.flowershow` file means the folder is already linked to a site, so you are updating that site: follow [the file list rules](#every-publish-show-the-file-list), and keep `--anon` if it was published that way and not claimed since.
+2. **Install `fl` if it's missing** (macOS / Linux, no sudo):
+   ```bash
+   curl -fsSL https://flowershow.app/install.sh | FL_INSTALL_DIR="$HOME/.local/bin" sh
+   export PATH="$HOME/.local/bin:$PATH"
+   ```
+3. **Empty folder? Write starter pages.** `README.md` is the home page. Add one or two pages that fit what the user asked for, linked from it. Folders become sections and the sidebar is on by default, so a docs site needs no config. To name the site, add `config.json` with `{ "siteName": "…" }`.
+4. **Publish.**
+   - Not logged in: `fl --anon --yes .` puts it on a temporary site, with no account and no `fl login`. If the folder was empty, go ahead without asking: "set up Flowershow" is asking for a site, and this one holds only the pages you wrote.
+   - Logged in: `fl --yes --name <name> .` makes a lasting site in the user's account. If they said to publish, go ahead. If they only said "set up", ask for a yes to the name first.
+   - The folder already had files: follow [the file list rules](#every-publish-show-the-file-list).
+   - `fl` also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, add it to the folder's `.gitignore` first, and say so in your report.
+5. **Check** that the URL returns 200 (it can take a few seconds).
+6. **Report** the live URL, the claim link and expiry date if it was `--anon`, what you created, and that running the same command again updates the site.
+
+**Own domain?** Publish as above first, then follow [Custom domain](#custom-domain).
+
 ## Detect publishing method first
 
-Before doing anything else, establish how the user publishes their site. There are three paths:
+For anything other than a new site from a folder, establish how the user publishes. There are three paths:
 
 | Method | Description | CLI needed? |
 |--------|-------------|-------------|
@@ -43,7 +64,7 @@ Anyone with the link can read what you publish, so the user should always see wh
 
 1. **A file looks private or sensitive**: drafts, personal notes or journals, keys and credentials, or data with people's names, emails or salaries. Ask even if the user said "go ahead", unless they named that file themselves.
 2. **The publish will delete files from the site**: `--overwrite`, `replaceWholeSite`, paths in `delete`, or files you know were removed from a linked folder (an update deletes them from the site). Don't ask if the user asked for those removals.
-3. **It's a first publish to a new public URL and the user hasn't asked to publish**, e.g. you are about to publish as one step of a bigger task.
+3. **It's a first publish to a new public URL and the user hasn't asked to publish**, e.g. you are about to publish as one step of a bigger task. (Starter pages you wrote in an empty folder can go to an `--anon` site without asking: see the [quick start](#quick-start-a-new-site-from-a-folder).)
 4. **The files differ from what the user asked for**: the folder holds files beyond the ones they mentioned or you made for them, or you renamed, added or left out files.
 
 If the user's request already names the files or says to publish ("publish ./q3-report", "push the update", "put it online"), that is the yes for 3 and 4. When you do ask, give the list, the reason and your recommendation in one message, e.g. *"`data/salaries-draft.csv` looks private. Publish the other 4 files to q3-report-maya.flowershow.me and leave it out?"*
@@ -62,19 +83,14 @@ The CLI is a single Go binary called `fl` (also installed as `flowershow`). Chec
 fl --version
 ```
 
-If it's missing, install it (macOS / Linux):
+If it's missing, install it (macOS / Linux) to a folder you can write to, so it never stops for a `sudo` password:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/flowershow/flowershow/main/apps/cli/install.sh | sh
-```
-
-The script installs to `/usr/local/bin` and uses `sudo` if that isn't writable. If you can't run `sudo` (no password prompt available to you), install to a user directory instead, choosing the archive for the platform (`darwin` or `linux`, `arm64` or `amd64`):
-
-```bash
-mkdir -p ~/.local/bin
-curl -fsSL https://github.com/flowershow/flowershow/releases/latest/download/fl_darwin_arm64.tar.gz | tar xz -C ~/.local/bin fl
+curl -fsSL https://flowershow.app/install.sh | FL_INSTALL_DIR="$HOME/.local/bin" sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
+
+`export` lasts for one shell session, so in later commands use `~/.local/bin/fl` or set `PATH` again. If `~/.local/bin` isn't on the user's `PATH`, tell them the line to add to their shell profile. Without `FL_INSTALL_DIR` the script installs to `/usr/local/bin`, using `sudo` if needed.
 
 On Windows, download `fl_windows_amd64.zip` or `fl_windows_arm64.zip` from https://github.com/flowershow/flowershow/releases/latest and put `fl.exe` on the `PATH`.
 
@@ -93,7 +109,7 @@ If not authenticated:
 2. Show the user the URL and ask them to open it and approve.
 3. When they say they're done, confirm with `fl whoami`.
 
-No account yet? Direct the user to https://cloud.flowershow.app to sign up first.
+No account yet? Publish with `--anon` (below). The user can sign up from the claim link.
 
 **Just want a link now, without an account?** If the user isn't logged in and only wants something online quickly, publish anonymously (needs fl 2.5.0+; check with `fl --version` and upgrade with the install script above if older):
 
@@ -101,11 +117,11 @@ No account yet? Direct the user to https://cloud.flowershow.app to sign up first
 fl --anon --yes ./my-report
 ```
 
-It prints `✓ Published (no account): <live URL>` and `Claim it to keep it (expires <date>): <claim URL>`. **Paste both to the user verbatim**, and tell them the site expires in 7 days unless they open the claim link (and sign in or sign up) to keep it. Re-running on the same folder updates the same URL; the claim token is saved in the folder's `.flowershow`, so don't commit that file to a public repo. Limits: 200 files, 50 MB. Anonymous sites aren't indexed by search engines.
+It prints `✓ Published (no account): <live URL>` and `Claim it to keep it (expires <date>): <claim URL>`. **Paste both to the user verbatim**, and tell them the site expires in 7 days unless they open the claim link (and sign in or sign up) to keep it. Re-running on the same folder updates the same URL. The claim link is a secret: anyone who has it can take the site, so give it only to the user. Limits: 200 files, 50 MB. Anonymous sites aren't indexed by search engines.
 
 If `fl --anon` later says the site *has been added to a Flowershow account*, the user claimed it: don't publish a new anonymous site. Ask them to run `fl login` (with the account they claimed it into), then publish the same folder without `--anon` to update their site. If it says the site *expired or was deleted*, re-running creates a new anonymous site.
 
-Prefer `fl login` for anything the user wants to keep or put on a custom domain. `fl` never publishes anonymously unless you pass `--anon`.
+To keep the site or put it on a custom domain, the user opens the claim link, or runs `fl login` before you publish. `fl` never publishes anonymously unless you pass `--anon`.
 
 **Cloud or headless agents** (no browser to approve `fl login`): have the user create a personal access token at https://cloud.flowershow.app/tokens and set it as `FLOWERSHOW_TOKEN=fs_pat_…` in the environment, then run `fl` as usual. Never print or commit the token.
 
@@ -123,7 +139,7 @@ fl --name my-site --yes ./my-notes     # set a custom site name on first publish
 - After the first publish the name is saved in `.flowershow` inside the folder (folders only). Re-running on the same path syncs only new, modified and deleted files.
 - The site URL is printed at the end, in the form `https://<site-name>-<username>.flowershow.me`. Pages can take a few seconds to appear after the CLI reports success; if the first request 404s, wait and retry before debugging.
 - fl 2.4.0+ exits non-zero on failure, so you can rely on the exit code. Older versions can exit 0 on errors; there, check the output for `✗ Error`.
-- Multiple paths (`fl a.md b.md`) are flattened to their file names, so `css/style.css` is published as `/style.css`. To keep a directory structure (anything with relative links to subfolders), publish the folder.
+- Multiple paths (`fl index.html css/style.css`) keep their folders in fl 2.12.0+. Older versions flatten them to file names, so publish the folder instead.
 
 ### Site management
 
@@ -253,10 +269,22 @@ Some operations require actions in a web dashboard, a third-party service, or DN
 
 This applies to:
 - **Comments (Giscus)** — requires installing the Giscus GitHub App and creating a Discussions-enabled repo. Walk the user through: enabling Discussions on the repo, installing the app at https://github.com/apps/giscus, granting it access, then filling in the config.
-- **Custom domain** — requires adding DNS records at their domain registrar. Spell out exactly which record type (CNAME or A), the name/host value, and the target value to enter, and warn that DNS can take up to 48 hours to propagate.
+- **Custom domain** — see [Custom domain](#custom-domain) below.
 - **Password protection** — done entirely in the dashboard. Walk the user to the right settings page and tell them exactly which field to fill in.
 - **GitHub repository connection** — walk the user through the dashboard flow step by step. Private repositories work: Flowershow reads the repo through its GitHub App, and only the published folder becomes public. To publish part of a repo (e.g. a public `site/` folder inside a private notes repo), set the **root directory** in the connection (e.g. `/site/docs`); `config.json` and `custom.css` then go in that folder. Never tell the user a repo must be public to connect it.
 - **Plans and billing** — only when the user asks: say which plan a feature needs and link to https://flowershow.app/pricing; plan changes happen in the dashboard. Don't suggest upgrading unprompted.
+
+### Custom domain
+
+Premium. It can't be set in `config.json`. If `fl --help` lists a `domain` command, use that. Otherwise it is set up in the dashboard: publish the site first, then give the user these steps with their own domain filled in:
+
+1. If the site was published with `--anon`, open the claim link and sign in or sign up.
+2. In the dashboard (https://cloud.flowershow.app), open the site and upgrade it to Premium (https://flowershow.app/pricing).
+3. Go to **Settings → Access → Custom Domain**, enter the domain and save.
+4. At the DNS provider, add the record the dashboard shows: a CNAME for a subdomain such as `docs.example.com` (name `docs`), or an A record for a root domain (name `@`, and remove other A records for `@`). Add the TXT record too if the dashboard asks for one. On Cloudflare, set the record to "DNS only".
+5. Wait for **Valid Configuration**, which can take up to 24 hours. The `flowershow.me` address works meanwhile.
+
+The record values depend on the domain, so never guess them. Details: https://flowershow.app/docs/reference/custom-domain.md
 
 When in doubt, over-explain rather than under-explain. A user who already knows the steps can skip ahead; a user who doesn't will be stuck without guidance.
 
