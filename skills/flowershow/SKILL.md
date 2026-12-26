@@ -25,7 +25,7 @@ For "set up Flowershow here", "publish this folder" or "I want a docs site" with
    - Not logged in: `fl --anon --yes .` puts it on a temporary site, with no account and no `fl login`. If the folder was empty, go ahead without asking: "set up Flowershow" is asking for a site, and this one holds only the pages you wrote.
    - Logged in: `fl --yes --name <name> .` makes a lasting site in the user's account. If they said to publish, go ahead. If they only said "set up", ask for a yes to the name first.
    - The folder already had files: follow [the file list rules](#every-publish-show-the-file-list).
-   - `fl` also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, add it to the folder's `.gitignore` first.
+   - `fl` also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, add it to the folder's `.gitignore` first, and say so in your report.
 5. **Check** that the URL returns 200 (it can take a few seconds).
 6. **Report** the live URL, the claim link and expiry date if it was `--anon`, what you created, and that running the same command again updates the site.
 

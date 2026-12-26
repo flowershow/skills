@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 
@@ -20,6 +21,10 @@ function certificates(hosts) {
   writeFileSync(join(dir, 'bundle.pem'), readFileSync('/etc/ssl/cert.pem') + readFileSync(join(dir, 'ca.pem'), 'utf8'));
   return { dir, key: readFileSync(join(dir, 'leaf.key')), cert: readFileSync(join(dir, 'leaf.pem')) };
 }
+
+const privateNets = new net.BlockList();
+for (const [address, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]]) privateNets.addSubnet(address, bits);
 
 /** `blocked` hosts get no connection at all. */
 export async function startOverlay(file, logFile, blocked = []) {
@@ -55,11 +60,16 @@ export async function startOverlay(file, logFile, blocked = []) {
   await new Promise((ok) => site.listen(0, '127.0.0.1', ok));
 
   const proxy = http.createServer((_, res) => res.writeHead(501).end());
-  proxy.on('connect', (req, client, head) => {
-    const [host, port] = req.url.split(':');
-    if (blocked.includes(host)) return client.end('HTTP/1.1 503 Blocked for this test\r\n\r\n');
+  proxy.on('connect', async (req, client, head) => {
+    client.on('error', () => client.destroy());
+    const [, host, port] = req.url.match(/^([a-z0-9.-]+):(80|443)$/i) ?? [];
+    if (!host) return client.end('HTTP/1.1 403 Not allowed\r\n\r\n');
+    if (blocked.includes(host.toLowerCase())) return client.end('HTTP/1.1 503 Blocked for this test\r\n\r\n');
     const mine = hosts.includes(host);
-    const server = net.connect(mine ? site.address().port : Number(port), mine ? '127.0.0.1' : host, () => {
+    // Look the name up here and connect to that address, so no name can lead to this machine or its network.
+    const address = mine ? '127.0.0.1' : (await lookup(host, 4).catch(() => null))?.address;
+    if (!address || (!mine && privateNets.check(address))) return client.end('HTTP/1.1 403 Not allowed\r\n\r\n');
+    const server = net.connect(mine ? site.address().port : Number(port), address, () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       server.write(head);
       server.pipe(client).pipe(server);
@@ -73,7 +83,7 @@ export async function startOverlay(file, logFile, blocked = []) {
   const bundle = join(dir, 'bundle.pem');
   return {
     port: proxy.address().port,
-    env: { HTTPS_PROXY: address, https_proxy: address, NODE_EXTRA_CA_CERTS: join(dir, 'ca.pem'), CURL_CA_BUNDLE: bundle, SSL_CERT_FILE: bundle },
+    env: { HTTPS_PROXY: address, https_proxy: address, HTTP_PROXY: address, http_proxy: address, NODE_USE_ENV_PROXY: '1', NODE_EXTRA_CA_CERTS: join(dir, 'ca.pem'), CURL_CA_BUNDLE: bundle, SSL_CERT_FILE: bundle },
     close: () => { proxy.closeAllConnections(); proxy.close(); site.closeAllConnections(); site.close(); rmSync(dir, { recursive: true, force: true }); process.exit(); },
   };
 }

@@ -9,7 +9,7 @@ Claude Sonnet 5.6 in Claude Code 2.1.358, clean machine, three prompts, three ru
 | Skill installed, version on `main` | 9 | 37s | 3 of 9 | 1 |
 | **Skill installed, this version** | 9 | **16s** | **9 of 9** | **0** |
 
-\* One run never tried to publish without an account, because the dry run had blocked its login. It isn't in the median.
+\* One run never tried to publish without an account, because the dry run had blocked its login. It isn't in the median. The same block stopped `fl login` in some runs with the older skill, which affects their times.
 
 Real publishes: without the skill, a live URL in 60 to 74s (three runs). With this version, 26s (two runs), one turn each, including the custom domain steps.
 

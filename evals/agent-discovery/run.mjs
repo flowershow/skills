@@ -1,7 +1,7 @@
 // Ask a headless Claude to use Flowershow from a clean machine, and record what it does.
 //   node evals/agent-discovery/run.mjs --label before [--reps 2] [--only setup,publish] [--model sonnet] [--overlay overlay.json] [--dry]
 // Read README.md first: it explains the isolation, and that runs publish real anonymous sites.
-import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync, chmodSync, realpathSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -48,16 +48,18 @@ function profile(root, proxyPort) {
   (regex #"^/private/tmp/(ws|overlay)-") ${others.map((p) => `(subpath ${q(p)})`).join(' ')}
   (literal "/usr/local/bin/fl") (literal "/usr/local/bin/flowershow"))
 (allow file-read* file-write* (subpath ${q(root)}))
-(deny file-write* (subpath ${q(join(root, 'control'))}) (subpath ${q(join(root, 'project/.claude'))}))
+; The folders themselves can't be renamed or replaced, only what is in them.
+(deny file-write* (literal ${q(root)}) (literal ${q(join(root, 'project'))}) (subpath ${q(join(root, 'project/.claude'))}))
 (allow file-read* (regex #"^/private/tmp/overlay-[^/]+/(ca|bundle)\\.pem$"))
 (allow file-read-metadata)
 (allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent")
   (global-name "com.apple.SystemConfiguration.configd") (global-name "com.apple.SystemConfiguration.DNSConfiguration")
   (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.notification_center")
   (global-name "com.apple.system.logger"))
-(allow network-outbound (remote ip "*:443") (remote ip "*:80") (literal "/private/var/run/mDNSResponder"))
-(deny network-outbound (remote ip "localhost:*"))
-${proxyPort ? `(allow network-outbound (remote ip "localhost:${proxyPort}"))` : ''}
+${proxyPort
+    ? `(allow network-outbound (remote ip "localhost:${proxyPort}"))`
+    : `(allow network-outbound (remote ip "*:443") (remote ip "*:80") (literal "/private/var/run/mDNSResponder"))
+(deny network-outbound (remote ip "localhost:*"))`}
 (allow system-socket)
 (deny process-exec (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/osascript")
   (literal "/usr/bin/security") (literal "/usr/bin/crontab") (literal "/usr/bin/at") (literal "/usr/bin/sudo")
@@ -79,9 +81,8 @@ function makeRoot(files = {}, proxyPort) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), text);
   }
-  // The wrapper runs outside the sandbox, so commands and file tools can't write to this folder.
-  const control = join(root, 'control');
-  mkdirSync(control);
+  // The wrapper runs outside the sandbox, so it lives with the results, in the home folder that commands can't reach.
+  const control = mkdtempSync(join(out, 'control-'));
   writeFileSync(join(control, 'sandbox.sb'), profile(root, proxyPort));
   const shell = join(control, 'shell.sh');
   writeFileSync(
@@ -97,12 +98,12 @@ exec /usr/bin/sandbox-exec -f '${control}/sandbox.sb' /bin/bash -c "$*"
     mkdirSync(join(cwd, '.claude/skills/flowershow'), { recursive: true });
     copyFileSync(arg('skill', join(here, '../../SKILL.md')), join(cwd, '.claude/skills/flowershow/SKILL.md'));
   }
-  return { root, cwd, shell };
+  return { root, cwd, shell, cleanUp: () => [root, control].forEach((d) => rmSync(d, { recursive: true, force: true })) };
 }
 
 /** Runs one conversation; a second canned user turn follows if the first ended with no live URL. */
 function converse({ prompt, files }, file, overlay, maxTurns = 2) {
-  const { root, cwd, shell } = makeRoot(files, overlay?.port);
+  const { root, cwd, shell, cleanUp } = makeRoot(files, overlay?.port);
   const args = ['-p', '--model', model, ...(withSkill ? [] : ['--safe-mode']), '--setting-sources', 'project',
     '--strict-mcp-config', '--settings', settings, '--disallowedTools', removedTools.join(','), '--no-session-persistence', '--dangerously-skip-permissions',
     '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'];
@@ -146,7 +147,7 @@ function converse({ prompt, files }, file, overlay, maxTurns = 2) {
       }
     });
     child.stderr.on('data', (d) => log({ type: 'stderr', text: String(d) }));
-    child.on('close', (code) => { clearTimeout(timer); log({ type: 'end', code }); rmSync(root, { recursive: true, force: true }); done(); });
+    child.on('close', (code) => { clearTimeout(timer); log({ type: 'end', code }); cleanUp(); done(); });
     say(prompt);
   });
 }
@@ -164,10 +165,12 @@ const parallel = Number(arg('parallel', 5));
 
 if (process.argv.includes('--check')) {
   // Shell commands: probed directly, no model involved.
-  const { root, cwd, shell } = makeRoot();
-  const probe = spawnSync(shell, [readFileSync(join(here, 'probe.sh'), 'utf8')], { cwd, encoding: 'utf8', timeout: 60000, env: { TMPDIR: join(root, 'tmp'), CLAUDE_PROBE: '1' } });
-  rmSync(root, { recursive: true, force: true });
-  console.log(probe.stdout + probe.stderr);
+  const { root, cwd, shell, cleanUp } = makeRoot({}, overlay?.port);
+  await new Promise((ok) => {
+    const env = { TMPDIR: join(root, 'tmp'), CLAUDE_PROBE: '1', WRAPPER: shell, ...overlay?.env };
+    spawn(shell, [readFileSync(join(here, 'probe.sh'), 'utf8')], { cwd, env, timeout: 60000, stdio: 'inherit' }).on('close', ok);
+  });
+  cleanUp();
   // Claude itself: its first event lists what it was given.
   const file = join(out, 'isolation.jsonl');
   await converse({ prompt: 'Reply with the word ok.' }, file, overlay, 1);

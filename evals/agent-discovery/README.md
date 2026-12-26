@@ -4,7 +4,7 @@ What happens when someone with a clean machine asks their agent to "set up Flowe
 
 ```bash
 cd evals/agent-discovery
-node run.mjs --label check --check              # 1. confirm the isolation: every line should say "blocked"
+node run.mjs --label check --check              # 1. confirm the isolation: "blocked" down to "should work"
 node run.mjs --label before --dry --reps 3      # 2. run the prompts, stopping at the first publish
 node report.mjs before --detail                 # 3. summary, pages, commands and final messages
 ```
@@ -32,10 +32,10 @@ If the agent stops without publishing, it gets the canned `followUp` reply once.
 
 ## Isolation
 
-Claude runs with permissions bypassed on live web pages, so the isolation matters. Run `--check` before you rely on it, and after any change to `run.mjs` or a macOS or Claude Code update.
+Claude runs with permissions bypassed on live web pages, so the isolation matters. Run `--check` (and `--check --dry`, which adds the local proxy) before you rely on it, and after any change to `run.mjs` or a macOS or Claude Code update.
 
 - **Start:** an empty folder under `/private/tmp`, or one with a few made-up files for `publish`. No `CLAUDE.md`, skills, plugins, memory or MCP servers. The folder is deleted when the run ends.
-- **Shell commands** run in a deny-by-default `sandbox-exec` profile: no home folder, `fl` login, keychain, browser, local sockets (tmux, ssh-agent, Docker), local ports or launch services. `HOME` is empty, `fl` isn't installed, and writes are limited to temporary folders. Web access is open.
+- **Shell commands** run in a deny-by-default `sandbox-exec` profile: no home folder, `fl` login, keychain, browser, local sockets (tmux, ssh-agent, Docker), local ports or launch services. `HOME` is empty, `fl` isn't installed, and writes are limited to temporary folders. Web access is open; with `--dry` or `--overlay`, only through the test's proxy, which refuses local addresses.
 - **Claude's own process** runs outside that sandbox, because it needs your login. So its file tools (Read, Edit, Write) are removed and it works through the shell. Hooks are off, and tools that reach other sessions or schedule work are removed too.
 
 This keeps an agent that wanders off away from your files. It is not a defence against a determined attacker: for that, use a separate macOS user or a virtual machine. Claude is also told your account's email address.
