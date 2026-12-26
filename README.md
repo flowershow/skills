@@ -4,7 +4,9 @@
 
 Agent skills for [Flowershow](https://flowershow.app) — gives your AI assistant everything it needs to publish and manage Flowershow sites.
 
-This is the only maintained Flowershow skill repo. The older `flowershow/agent-skills` repo (with a `site-setup` skill) is superseded; its config walkthrough is now part of `SKILL.md` here.
+This is the only maintained Flowershow skill repo. The older `flowershow/agent-skills` repo (with a `site-setup` skill) is superseded; its config walkthrough is now part of `SKILL.md` here. If you installed the skill from `flowershow/flowershow` or `flowershow/agent-skills`, it no longer updates: install it again from here.
+
+**AI agents:** to set up or publish a site now, read [`SKILL.md`](https://raw.githubusercontent.com/flowershow/skills/main/SKILL.md) and follow it. Installing it is optional.
 
 ## Installation
 
@@ -67,6 +69,10 @@ The plugin has no hooks, scripts or bundled code. It contains the skill's instru
 - **Docs**: the skill fetches pages from `https://flowershow.app/docs` (`.md` versions) to look up configuration details.
 
 Privacy policy: [flowershow.app/privacy](https://flowershow.app/privacy). Help: [flowershow.app/support](https://flowershow.app/support).
+
+## Testing what a new agent finds
+
+[`evals/agent-discovery`](evals/agent-discovery) asks a headless Claude on a clean machine to "set up Flowershow" and records what it reads, what goes wrong and how long it takes to get a live URL.
 
 ## Releasing
 

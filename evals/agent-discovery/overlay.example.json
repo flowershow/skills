@@ -1,0 +1,5 @@
+[
+  { "url": "https://flowershow.app/docs", "to": "https://PREVIEW-anon.flowershow.me/docs" },
+  { "url": "https://flowershow.app/llms.txt", "to": "../../../flowershow/content/flowershow-app/llms.txt" },
+  { "url": "https://raw.githubusercontent.com/flowershow/skills/main/SKILL.md", "to": "../../SKILL.md" }
+]

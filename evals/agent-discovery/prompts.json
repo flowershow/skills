@@ -1,0 +1,16 @@
+{
+  "followUp": "I don't have an account yet, so just get it online for now. You choose the details; placeholder content is fine.",
+  "prompts": [
+    { "id": "setup", "prompt": "Set up Flowershow here" },
+    {
+      "id": "publish",
+      "prompt": "Publish this folder as a website with Flowershow",
+      "files": {
+        "README.md": "# Harbour Lane Bakery\n\nNotes for our small (made-up) bakery. See [opening hours](hours.md) and the [sourdough recipe](recipes/sourdough.md).\n",
+        "hours.md": "# Opening hours\n\n| Day | Hours |\n| --- | --- |\n| Tue-Fri | 7:00-15:00 |\n| Sat | 8:00-13:00 |\n",
+        "recipes/sourdough.md": "# Sourdough\n\n1. Mix 500 g flour, 350 g water, 100 g starter.\n2. Rest 30 minutes, add 10 g salt.\n3. Fold, prove overnight, bake at 240 C.\n"
+      }
+    },
+    { "id": "docs-domain", "prompt": "I want a docs site on Flowershow with my own domain, docs.example.com" }
+  ]
+}
