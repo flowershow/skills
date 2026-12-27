@@ -25,7 +25,7 @@ For "set up Flowershow here", "publish this folder" or "I want a docs site" with
    - Not logged in: `fl --anon --yes .` puts it on a temporary site, with no account and no `fl login`. If the folder was empty, go ahead without asking: "set up Flowershow" is asking for a site, and this one holds only the pages you wrote.
    - Logged in: `fl --yes --name <name> .` makes a lasting site in the user's account. If they said to publish, go ahead. If they only said "set up", ask for a yes to the name first.
    - The folder already had files: follow [the file list rules](#every-publish-show-the-file-list).
-   - `fl` also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, add it to the folder's `.gitignore` first, and say so in your report.
+   - `fl` before 2.13.0 also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, update `fl` (same command as in step 2) or add the folder to `.gitignore` first, and say so in your report.
 5. **Check** that the URL returns 200 (it can take a few seconds).
 6. **Report** the live URL, the claim link and expiry date if it was `--anon`, what you created, and that running the same command again updates the site.
 
@@ -43,7 +43,7 @@ For anything other than a new site from a folder, establish how the user publish
 
 If it's not obvious from context, ask: *"Do you publish from a local folder using the fl CLI, from a GitHub repository, or from Obsidian?"* A user who just wants "a URL for this file" and has no site yet should use the CLI.
 
-- For **GitHub** and **Obsidian** users: skip all CLI sections below. Work only with `config.json`, `custom.css`, and the dashboard. Provide instructions they can follow directly in their repo or vault.
+- For **GitHub** and **Obsidian** users: don't publish with `fl`. Work with `config.json` and `custom.css` in their repo or vault. `fl` is still useful to [connect a repository](#create-a-site-from-a-github-repository), [set a domain](#custom-domain) or see the settings; the rest is in the dashboard.
 - For **CLI** users: proceed with the full skill.
 
 **Can't run `fl`?** In chat apps such as claude.ai and ChatGPT, the sandbox often has no network access, so `fl` can't install or publish. If the Flowershow connector is available to you (a `publish` tool from Flowershow), use it instead: it publishes the files you pass and returns a live URL, plus a claim link when the user isn't signed in. Paste the links to the user verbatim. If it isn't available, tell the user they can add `https://flowershow.app/api/mcp` in their app's connector settings: it publishes without an account, and asks them to sign in when they want to keep a site or update their Flowershow sites (see https://flowershow.app/docs/agents/mcp). Otherwise prepare the files for them to publish with `fl` themselves.
@@ -139,6 +139,9 @@ fl --name my-site --yes ./my-notes     # set a custom site name on first publish
 - After the first publish the name is saved in `.flowershow` inside the folder (folders only). Re-running on the same path syncs only new, modified and deleted files.
 - The site URL is printed at the end, in the form `https://<site-name>-<username>.flowershow.me`. Pages can take a few seconds to appear after the CLI reports success; if the first request 404s, wait and retry before debugging.
 - fl 2.4.0+ exits non-zero on failure, so you can rely on the exit code. Older versions can exit 0 on errors; there, check the output for `✗ Error`.
+- fl 2.13.0+ waits until the files are really published. That is usually seconds, but it can take minutes, so don't put a short time limit on the command. If it exits non-zero, it lists the files that failed or aren't confirmed: tell the user which.
+- fl 2.13.0+ stops without publishing if `config.json` has a mistake in it, and says what is wrong. Fix the file, then publish again.
+- Run one publish per site at a time. If two overlap, the older one can fail (fl 2.13.0+).
 - Multiple paths (`fl index.html css/style.css`) keep their folders in fl 2.12.0+. Older versions flatten them to file names, so publish the folder instead.
 
 ### Site management
@@ -150,9 +153,24 @@ fl settings --name <site-name>   # explicit site name
 fl delete --yes <site-name>      # delete a site
 ```
 
-Settings include: plan, privacy mode, comments, search, GitHub connection, custom domain.
+Settings include: plan, privacy, comments, search, annotations, GitHub connection, custom domain. `fl settings` only shows them.
 
 `fl delete` is permanent. Only delete a site the user has explicitly named.
+
+### Create a site from a GitHub repository
+
+fl 2.13.0+, logged in. The site then updates on every push to the branch:
+
+```bash
+fl create --from-github owner/repo --json
+```
+
+- Options: `--name <site-name>`, `--branch <branch>`, and `--root-dir <folder>` to publish one folder, such as a public `site/` folder in a notes repo. `config.json` and `custom.css` then go in that folder.
+- **`installUrl` in the answer:** Flowershow can't read the repository yet. Give the user that link, ask them to give the Flowershow GitHub App access to the repository, then run the same command again.
+- **`code` is `repository_is_private`:** the repository is private and the site would be public. Tell the user that everyone could read the published files. Only if they agree, add `--publish-private`.
+- Running it again for the same site is safe: it starts a new sync.
+
+Older `fl`: update it, or walk the user through the dashboard.
 
 ### Annotations (reviewer feedback)
 
@@ -271,18 +289,31 @@ This applies to:
 - **Comments (Giscus)** — requires installing the Giscus GitHub App and creating a Discussions-enabled repo. Walk the user through: enabling Discussions on the repo, installing the app at https://github.com/apps/giscus, granting it access, then filling in the config.
 - **Custom domain** — see [Custom domain](#custom-domain) below.
 - **Password protection** — done entirely in the dashboard. Walk the user to the right settings page and tell them exactly which field to fill in.
-- **GitHub repository connection** — walk the user through the dashboard flow step by step. Private repositories work: Flowershow reads the repo through its GitHub App, and only the published folder becomes public. To publish part of a repo (e.g. a public `site/` folder inside a private notes repo), set the **root directory** in the connection (e.g. `/site/docs`); `config.json` and `custom.css` then go in that folder. Never tell the user a repo must be public to connect it.
-- **Plans and billing** — only when the user asks: say which plan a feature needs and link to https://flowershow.app/pricing; plan changes happen in the dashboard. Don't suggest upgrading unprompted.
+- **GitHub repository connection** — for a new site, use [`fl create`](#create-a-site-from-a-github-repository). To connect a repository to a site that already exists, or without `fl`, walk the user through the dashboard flow step by step. Private repositories work: Flowershow reads the repo through its GitHub App, and only the published folder becomes public. To publish part of a repo (e.g. a public `site/` folder inside a private notes repo), set the **root directory** in the connection (e.g. `/site/docs`); `config.json` and `custom.css` then go in that folder. Never tell the user a repo must be public to connect it.
+- **Plans and billing** — only when the user asks: say which plan a feature needs and link to https://flowershow.app/pricing. `fl upgrade --name <site-name> --json` (fl 2.13.0+) returns a payment link in `checkoutUrl` for Premium on one site; `--plan unlimited` or `--plan ultra` covers all their sites, and `--interval year` pays yearly. It never charges: the user opens the link, sees the price and confirms. Give them the link; never open or pay it yourself. Cancelling and changing a plan happen in the dashboard. Don't suggest upgrading unprompted.
 
 ### Custom domain
 
-Premium. It can't be set in `config.json`. If `fl --help` lists a `domain` command, use that. Otherwise it is set up in the dashboard: publish the site first, then give the user these steps with their own domain filled in:
+Needs a Premium site, and only the site's owner can set it. It can't be set in `config.json`. Publish the site first; if it was published with `--anon`, the user opens the claim link and signs in or signs up.
 
-1. If the site was published with `--anon`, open the claim link and sign in or sign up.
-2. In the dashboard (https://cloud.flowershow.app), open the site and upgrade it to Premium (https://flowershow.app/pricing).
-3. Go to **Settings → Access → Custom Domain**, enter the domain and save.
-4. At the DNS provider, add the record the dashboard shows: a CNAME for a subdomain such as `docs.example.com` (name `docs`), or an A record for a root domain (name `@`, and remove other A records for `@`). Add the TXT record too if the dashboard asks for one. On Cloudflare, set the record to "DNS only".
-5. Wait for **Valid Configuration**, which can take up to 24 hours. The `flowershow.me` address works meanwhile.
+**With `fl` 2.13.0+** (check `fl --version`; to update, run the install command again), logged in:
+
+1. Save the domain. The answer lists the exact DNS records to add:
+   ```bash
+   fl domain set docs.example.com --name <site-name> --json
+   ```
+   If `code` is `premium_required`, the site isn't on Premium: tell the user, and offer the payment link from `fl upgrade --name <site-name> --json`. For any other error, show the message; don't try other domains.
+2. Ask the user to add each record in `records` where they manage the domain: type, name and value exactly as given. Records with `required: false` are optional. For a root domain, remove other A records for `@`. On Cloudflare, set the record to "DNS only".
+3. Check with `fl domain status --name <site-name> --json` until `status` is `active`. DNS can take up to 24 hours, so don't wait in a loop: tell the user they can ask you to check again later. The `flowershow.me` address works meanwhile.
+
+`fl domain remove --name <site-name>` takes the domain off again. Only do that when the user asks: the site stops opening at that address.
+
+**Without `fl`, or with an older one**, give the user these steps with their own domain filled in:
+
+1. In the dashboard (https://cloud.flowershow.app), open the site and upgrade it to Premium (https://flowershow.app/pricing).
+2. Go to **Settings → Access → Custom Domain**, enter the domain and save.
+3. At the DNS provider, add the record the dashboard shows: a CNAME for a subdomain such as `docs.example.com` (name `docs`), or an A record for a root domain (name `@`, and remove other A records for `@`). Add the TXT record too if the dashboard asks for one. On Cloudflare, set the record to "DNS only".
+4. Wait for **Valid Configuration**, which can take up to 24 hours.
 
 The record values depend on the domain, so never guess them. Details: https://flowershow.app/docs/reference/custom-domain.md
 
@@ -292,9 +323,8 @@ When in doubt, over-explain rather than under-explain. A user who already knows 
 
 These require the dashboard at https://cloud.flowershow.app (`fl list` prints a direct dashboard link for each site) — not available in config files or the CLI:
 - Setting or changing a site password ⭐ premium
-- Billing and plan management
-- Connecting a GitHub repository (public or private; optionally a subfolder via the root directory). `fl` and the connector (MCP) can't do this: a site made with `fl` stays a CLI site.
-- Custom domain DNS verification ⭐ premium
+- Cancelling or changing a plan (`fl upgrade` only gives a payment link for a new one)
+- Connecting a GitHub repository to a site that already exists. `fl create --from-github` makes a new site; the connector (MCP) can't connect a repository.
 
 ## Reading docs
 
