@@ -57,7 +57,7 @@ Anyone with the link can read what you publish, so the user should always see wh
   ```bash
   find ./my-report \( -name .git -o -name node_modules -o -name .cache -o -name dist -o -name build -o -name .next -o -name .vercel -o -name .turbo -o -name coverage -o -name .nyc_output \) -prune -o -type f ! -name .gitignore ! -name .flowershow ! -name .DS_Store ! -name Thumbs.db ! -name .env ! -name '.env.*' ! -name '*.log' -print | sort
   ```
-  fl 2.13.0+ also skips agent folders (`.claude`, `.agents`, `.cursor`, `.codex`, `.mcp.json` and similar). But whatever `contentInclude` in `config.json` names is published with everything inside it, even `build` or a `.env` file: list those files too, and ask first if any look private.
+  fl 2.13.0+ also skips agent folders (`.claude`, `.agents`, `.cursor`, `.codex`, `.mcp.json` and similar). But a skipped file or folder that `contentInclude` in `config.json` names, such as `/build`, is published: list those files too. Skipped files inside a named folder, such as `.env`, stay out unless they are named themselves.
 - Single files with `fl`: the files you name.
 - The connector: every `path` in the `files` you'll pass, plus any paths in `delete`.
 
