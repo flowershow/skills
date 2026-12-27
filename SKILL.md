@@ -57,14 +57,14 @@ Anyone with the link can read what you publish, so the user should always see wh
   ```bash
   find ./my-report \( -name .git -o -name node_modules -o -name .cache -o -name dist -o -name build -o -name .next -o -name .vercel -o -name .turbo -o -name coverage -o -name .nyc_output \) -prune -o -type f ! -name .gitignore ! -name .flowershow ! -name .DS_Store ! -name Thumbs.db ! -name .env ! -name '.env.*' ! -name '*.log' -print | sort
   ```
-  fl 2.13.0+ also skips agent folders (`.claude`, `.agents`, `.cursor`, `.codex`, `.mcp.json` and similar). But a skipped file or folder that `contentInclude` in `config.json` names, such as `/build`, is published: list those files too. Skipped files inside a named folder, such as `.env`, stay out unless they are named themselves.
+  fl 2.13.0+ also skips agent folders (`.claude`, `.agents`, `.cursor`, `.codex`, `.mcp.json` and similar). But a skipped file or folder is published if `contentInclude` in `config.json` names it (such as `/build`), or if a `.gitignore` line brings it back (such as `!build/` or `!.claude/`). List those files too, and ask before you publish an agent folder. Skipped files inside a named folder, such as `.env`, stay out unless they are named themselves.
 - Single files with `fl`: the files you name.
 - The connector: every `path` in the `files` you'll pass, plus any paths in `delete`.
 
 **Stop and ask first only when one of these is true**, and say which one:
 
 1. **A file looks private or sensitive**: drafts, personal notes or journals, keys and credentials, or data with people's names, emails or salaries. Ask even if the user said "go ahead", unless they named that file themselves.
-2. **The publish will delete files from the site**: `--overwrite`, `replaceWholeSite`, paths in `delete`, files you know were removed from a linked folder (an update deletes them from the site), agent folders already on the site (the first publish with fl 2.13.0+ removes them), or pages that the dashboard's Content Include / Content Exclude settings leave out. Don't ask if the user asked for those removals.
+2. **The publish will delete files from the site**: `--overwrite`, `replaceWholeSite`, paths in `delete`, files you know were removed from a linked folder (an update deletes them from the site), agent folders already on the site (the first publish with fl 2.13.0+ removes them), or pages that are left out by `contentInclude` / `contentExclude` in `config.json` or by the dashboard's Content Include / Content Exclude settings. Don't ask if the user asked for those removals.
 3. **It's a first publish to a new public URL and the user hasn't asked to publish**, e.g. you are about to publish as one step of a bigger task. (Starter pages you wrote in an empty folder can go to an `--anon` site without asking: see the [quick start](#quick-start-a-new-site-from-a-folder).)
 4. **The files differ from what the user asked for**: the folder holds files beyond the ones they mentioned or you made for them, or you renamed, added or left out files.
 
@@ -141,7 +141,7 @@ fl --name my-site --yes ./my-notes     # set a custom site name on first publish
 - The site URL is printed at the end, in the form `https://<site-name>-<username>.flowershow.me`. Pages can take a few seconds to appear after the CLI reports success; if the first request 404s, wait and retry before debugging.
 - fl 2.4.0+ exits non-zero on failure, so you can rely on the exit code. Older versions can exit 0 on errors; there, check the output for `✗ Error`.
 - fl 2.13.0+ waits until the files are really published. That is usually seconds, but it can take minutes, so don't put a short time limit on the command. If it exits non-zero, tell the user what it says, including any files it lists.
-- fl 2.13.0+ stops without publishing if `config.json` can't be read (invalid JSON, or a `contentInclude` / `contentExclude` that isn't a list), and says what is wrong. Fix the file, then publish again.
+- fl 2.13.0+ stops without publishing if `config.json` can't be read (invalid JSON, or a `contentInclude` / `contentExclude` that isn't a list), and says what is wrong. Fix the mistake without changing the rules. Older versions ignored a broken file, so pages it excludes may be online, and the next publish removes them: tell the user which ones and ask first.
 - Run one publish per site at a time. If two overlap, the older one can fail (fl 2.13.0+): check the site before you publish again.
 - Multiple paths (`fl index.html css/style.css`) keep their folders in fl 2.12.0+. Older versions flatten them to file names, so publish the folder instead.
 
