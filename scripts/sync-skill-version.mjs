@@ -3,12 +3,14 @@
 // - copies package.json's version into SKILL.md's metadata.version and the plugin manifests
 // - copies the root SKILL.md (canonical) to skills/flowershow/SKILL.md, where the
 //   Cursor and Codex plugin formats look for skills
-// - copies SKILL.md, the logo and .mcp.json (without its OpenAI `extensions`, a field
-//   Anthropic's directory refuses) into plugins/flowershow/, the Claude Code plugin. It
-//   lives in its own folder because Anthropic's directory reviews the submitted folder
-//   and refuses package.json, lockfiles and scripts in it.
+// - copies SKILL.md (without the step that installs `fl`: see claude-plugin-skill.mjs),
+//   the logo and .mcp.json (without its OpenAI `extensions`, a field Anthropic's
+//   directory refuses) into plugins/flowershow/, the Claude Code plugin. It lives in
+//   its own folder because Anthropic's directory reviews the submitted folder and
+//   refuses package.json, lockfiles and scripts in it.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { toClaudePluginSkill } from './claude-plugin-skill.mjs';
 
 const check = process.argv.includes('--check');
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -18,7 +20,6 @@ const MANIFESTS = [
   '.cursor-plugin/plugin.json',
   '.codex-plugin/plugin.json',
 ];
-const SKILL_COPIES = ['skills/flowershow/SKILL.md', `${CLAUDE_PLUGIN}/skills/flowershow/SKILL.md`];
 const FILE_COPIES = ['assets/logo.png'];
 const stale = [];
 
@@ -41,7 +42,13 @@ if (updated === skill && !skill.includes(`version: "${version}"`)) {
   process.exit(1);
 }
 sync('SKILL.md', updated);
-for (const path of SKILL_COPIES) sync(path, updated);
+sync('skills/flowershow/SKILL.md', updated);
+try {
+  sync(`${CLAUDE_PLUGIN}/skills/flowershow/SKILL.md`, toClaudePluginSkill(updated));
+} catch (err) {
+  console.error(`sync-skill-version: ${err.message}`);
+  process.exit(1);
+}
 for (const path of FILE_COPIES) sync(`${CLAUDE_PLUGIN}/${path}`, readFileSync(path));
 
 const mcp = JSON.parse(readFileSync('.mcp.json', 'utf8'));
