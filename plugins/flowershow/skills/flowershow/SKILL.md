@@ -1,6 +1,6 @@
 ---
 name: flowershow
-description: Publish files as a live website with Flowershow and get a shareable URL. Use when the user says "publish this", "put this online", "share this as a website", "make this a webpage", "host this", "give me a link to this", "set up Flowershow" or "update my site", or wants to start a docs site, or to publish Markdown, HTML pages (reports, dashboards, one-pagers made in this session), notes, a digital garden, or documents (docx, pdf, pptx, converted to Markdown first) as a website, with or without an account. Also use to add a blog or listing page (blog index, project grid, archive, team page) or configure a site (config.json, custom CSS, custom domain, comments, search), however they publish - with the fl CLI, the Flowershow connector (MCP), a GitHub repository, or the Obsidian plugin.
+description: Publish files as a website with Flowershow and get a link to share. Use when the user says "publish this", "put this online", "share this as a website", "make this a webpage", "host this", "give me a link to this", "set up Flowershow" or "update my site", or wants to start a docs site, or to publish Markdown, HTML pages (reports, dashboards, one-pagers made in this session), notes, a digital garden, or documents (docx, pdf, pptx, converted to Markdown first) as a website. Without a Flowershow account the result is a temporary unlisted link, which the user claims by signing in to keep the site. Also use to add a blog or listing page (blog index, project grid, archive, team page) or configure a site (config.json, custom CSS, custom domain, comments, search), however they publish - with the fl CLI, the Flowershow connector (MCP), a GitHub repository, or the Obsidian plugin.
 metadata:
   author: flowershow
   version: "1.8.0"
@@ -15,17 +15,13 @@ Flowershow turns a folder of files into a website. Markdown (`.md`, `.mdx`) is r
 For "set up Flowershow here", "publish this folder" or "I want a docs site" with no Flowershow site yet, use the CLI and don't ask how they publish. This section is enough to get live; the rest of the skill is reference.
 
 1. **Look.** `ls -A; fl --version; fl whoami`. A `.flowershow` file means the folder is already linked to a site, so you are updating that site: follow [the file list rules](#every-publish-show-the-file-list), and keep `--anon` if it was published that way and not claimed since.
-2. **Install `fl` if it's missing** (macOS / Linux, no sudo):
-   ```bash
-   curl -fsSL https://flowershow.app/install.sh | FL_INSTALL_DIR="$HOME/.local/bin" sh
-   export PATH="$HOME/.local/bin:$PATH"
-   ```
+2. **No `fl`?** Don't download or install it yourself. Use the Flowershow connector that comes with this plugin instead: in step 4, pass the files to its `publish` tool. If the user would rather use the CLI, ask them to install it from https://flowershow.app/docs/cli and to tell you when it's done.
 3. **Empty folder? Write starter pages.** `README.md` is the home page. Add one or two pages that fit what the user asked for, linked from it. Folders become sections and the sidebar is on by default, so a docs site needs no config. To name the site, add `config.json` with `{ "siteName": "…" }`.
 4. **Publish.**
-   - Not logged in: `fl --anon --yes .` puts it on a temporary site, with no account and no `fl login`. If the folder was empty, go ahead without asking: "set up Flowershow" is asking for a site, and this one holds only the pages you wrote.
+   - Not logged in: `fl --anon --yes .` puts it at a temporary unlisted link (a random address that search engines don't index, deleted after 7 days unless the user claims it), with no account and no `fl login`. If the folder was empty, go ahead without asking: "set up Flowershow" is asking for a site, and this one holds only the pages you wrote.
    - Logged in: `fl --yes --name <name> .` makes a lasting site in the user's account. If they said to publish, go ahead. If they only said "set up", ask for a yes to the name first.
    - The folder already had files: follow [the file list rules](#every-publish-show-the-file-list).
-   - `fl` before 2.13.0 also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, update `fl` (same command as in step 2) or add the folder to `.gitignore` first, and say so in your report.
+   - `fl` before 2.13.0 also uploads agent folders such as `.claude/`, `.agents/` and `.cursor/`. If there is one, add the folder to `.gitignore` first (or ask the user to update `fl`), and say so in your report.
 5. **Check** that the URL returns 200 (it can take a few seconds).
 6. **Report** the live URL, the claim link and expiry date if it was `--anon`, what you created, and that running the same command again updates the site.
 
@@ -46,7 +42,7 @@ If it's not obvious from context, ask: *"Do you publish from a local folder usin
 - For **GitHub** and **Obsidian** users: don't publish with `fl`. Work with `config.json` and `custom.css` in their repo or vault. `fl` is still useful to [create a site from a repository](#create-a-site-from-a-github-repository), [set a domain](#custom-domain) or see the settings; the rest is in the dashboard.
 - For **CLI** users: proceed with the full skill.
 
-**Can't run `fl`?** In chat apps such as claude.ai and ChatGPT, the sandbox often has no network access, so `fl` can't install or publish. If the Flowershow connector is available to you (a `publish` tool from Flowershow), use it instead: it publishes the files you pass and returns a live URL, plus a claim link when the user isn't signed in. Paste the links to the user verbatim. If it isn't available, tell the user they can add `https://flowershow.app/api/mcp` in their app's connector settings: it publishes without an account, and asks them to sign in when they want to keep a site or update their Flowershow sites (see https://flowershow.app/docs/agents/mcp). Otherwise prepare the files for them to publish with `fl` themselves.
+**Can't run `fl`?** In chat apps such as claude.ai and ChatGPT, the sandbox often has no network access, so `fl` can't install or publish. If the Flowershow connector is available to you (a `publish` tool from Flowershow), use it instead: it publishes the files you pass and returns a link. When the user isn't signed in, that is a temporary unlisted link plus a claim link. Paste the links to the user verbatim. If it isn't available, tell the user they can add `https://flowershow.app/api/mcp` in their app's connector settings: without an account it gives a temporary unlisted link, and it asks them to sign in when they want to keep a site or update their Flowershow sites (see https://flowershow.app/docs/agents/mcp). Otherwise prepare the files for them to publish with `fl` themselves.
 
 ## Every publish: show the file list
 
@@ -84,16 +80,7 @@ The CLI is a single Go binary called `fl` (also installed as `flowershow`). Chec
 fl --version
 ```
 
-If it's missing, install it (macOS / Linux) to a folder you can write to, so it never stops for a `sudo` password:
-
-```bash
-curl -fsSL https://flowershow.app/install.sh | FL_INSTALL_DIR="$HOME/.local/bin" sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-`export` lasts for one shell session, so in later commands use `~/.local/bin/fl` or set `PATH` again. If `~/.local/bin` isn't on the user's `PATH`, tell them the line to add to their shell profile. Without `FL_INSTALL_DIR` the script installs to `/usr/local/bin`, using `sudo` if needed.
-
-On Windows, download `fl_windows_amd64.zip` or `fl_windows_arm64.zip` from https://github.com/flowershow/flowershow/releases/latest and put `fl.exe` on the `PATH`.
+If it's missing, don't download or install it yourself. Publish with the Flowershow connector that comes with this plugin (its `publish` tool), or ask the user to install `fl` from https://flowershow.app/docs/cli (macOS, Linux and Windows) and to tell you when it's done. If `fl` still isn't found after that, try `~/.local/bin/fl`.
 
 **Do not** install the npm packages `flowershow` or `@flowershow/publish`. They are the old, deprecated Node CLI.
 
@@ -112,13 +99,13 @@ If not authenticated:
 
 No account yet? Publish with `--anon` (below). The user can sign up from the claim link.
 
-**Just want a link now, without an account?** If the user isn't logged in and only wants something online quickly, publish anonymously (needs fl 2.5.0+; check with `fl --version` and upgrade with the install script above if older):
+**Just want a link now, without an account?** If the user isn't logged in and only wants something online quickly, publish anonymously (needs fl 2.5.0+; check with `fl --version`, and ask the user to update `fl` if it is older):
 
 ```bash
 fl --anon --yes ./my-report
 ```
 
-It prints `✓ Published (no account): <live URL>` and `Claim it to keep it (expires <date>): <claim URL>`. **Paste both to the user verbatim**, and tell them the site expires in 7 days unless they open the claim link (and sign in or sign up) to keep it. Re-running on the same folder updates the same URL. The claim link is a secret: anyone who has it can take the site, so give it only to the user. Limits: 200 files, 50 MB. Anonymous sites aren't indexed by search engines.
+It prints `✓ Published (no account): <live URL>` and `Claim it to keep it (expires <date>): <claim URL>`. **Paste both to the user verbatim**, and tell them what they have: a temporary unlisted link, not a public site. It is a random address that search engines are told not to index, and it is deleted after 7 days unless they open the claim link (and sign in or sign up) to keep it. Re-running on the same folder updates the same URL. The claim link is a secret: anyone who has it can take the site, so give it only to the user. Limits: 200 files, 50 MB.
 
 If `fl --anon` later says the site *has been added to a Flowershow account*, the user claimed it: don't publish a new anonymous site. Ask them to run `fl login` (with the account they claimed it into), then publish the same folder without `--anon` to update their site. If it says the site *expired or was deleted*, re-running creates a new anonymous site.
 
@@ -297,7 +284,7 @@ This applies to:
 
 Needs a Premium site, and only the site's owner can set it. It can't be set in `config.json`. Publish the site first; if it was published with `--anon`, the user opens the claim link and signs in or signs up.
 
-**With `fl` 2.13.0+** (check `fl --version`; to update, run the install command again), logged in:
+**With `fl` 2.13.0+** (check `fl --version`; to update, ask the user to install the latest `fl`), logged in:
 
 1. Look first: `fl domain status --name <site-name> --json`. If `domain` is already set to another one, ask before you replace it. If the new domain shows a website now, tell the user that these DNS records will move it to Flowershow, and get a yes.
 2. Save the domain. The answer lists the exact DNS records to add:
