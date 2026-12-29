@@ -3,7 +3,7 @@ name: flowershow
 description: Publish files as a website with Flowershow and get a link to share. Use when the user says "publish this", "put this online", "share this as a website", "make this a webpage", "host this", "give me a link to this", "set up Flowershow" or "update my site", or wants to start a docs site, or to publish Markdown, HTML pages (reports, dashboards, one-pagers made in this session), notes, a digital garden, or documents (docx, pdf, pptx, converted to Markdown first) as a website. Without a Flowershow account the result is a temporary unlisted link, which the user claims by signing in to keep the site. Also use to add a blog or listing page (blog index, project grid, archive, team page) or configure a site (config.json, custom CSS, custom domain, comments, search), however they publish - with the fl CLI, the Flowershow connector (MCP), a GitHub repository, or the Obsidian plugin.
 metadata:
   author: flowershow
-  version: "1.8.0"
+  version: "1.8.1"
 ---
 
 # Flowershow
